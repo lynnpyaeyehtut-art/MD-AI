@@ -1,0 +1,1435 @@
+<!doctype html>
+<html lang="en" class="dark">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>AI Wrapper</title>
+
+        <!-- Tailwind CSS -->
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script>
+            tailwind.config = { darkMode: "class" };
+        </script>
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        />
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.1/marked.min.js"></script>
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css"
+            id="hljs-theme"
+        />
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+        <!-- KaTeX Requirements for LaTeX Rendering -->
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css"
+        />
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+        <!-- JSZip for ZIP Export/Import -->
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+        <!-- Mammoth.js for exact Word (.docx) to HTML parsing -->
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/js-tiktoken@1.0.15/public/tiktoken.js"></script>
+
+        <!-- Custom Styles -->
+        <link rel="stylesheet" href="style.css" />
+    </head>
+
+    <body
+        class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 h-screen h-dvh flex flex-col font-sans transition-colors duration-200 overflow-hidden"
+    >
+        <div
+            class="flex-1 flex flex-col max-w-7xl w-full mx-auto h-full p-2 sm:p-4 overflow-hidden relative"
+        >
+            <header
+                class="flex items-center justify-between gap-2 p-2.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-3 flex-shrink-0 z-50"
+            >
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <button
+                        id="sidebarToggleBtn"
+                        onclick="toggleSidebar()"
+                        class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex-shrink-0"
+                        title="Toggle Sidebar"
+                    >
+                        <i
+                            id="sidebarIcon"
+                            class="fa-solid fa-bars text-sm"
+                        ></i>
+                    </button>
+
+                    <div
+                        class="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-md flex-shrink-0 hidden sm:flex"
+                        title="AI Wrapper"
+                    >
+                        <i class="fa-solid fa-microchip text-base"></i>
+                    </div>
+
+                    <div class="relative flex-1 max-w-xs sm:max-w-sm">
+                        <button
+                            id="modelSelectBtn"
+                            type="button"
+                            onclick="toggleDropdown('modelDropdown')"
+                            class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-xs sm:text-sm font-medium transition outline-none border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                            title="Select Model"
+                        >
+                            <span class="flex items-center gap-2 truncate pointer-events-none">
+                                <i class="fa-solid fa-cube text-sky-500 text-xs"></i>
+                                <span id="currentModelLabel" class="truncate">Select Model</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-down text-xs text-slate-400 pointer-events-none"></i>
+                        </button>
+
+                        <div
+                            id="modelDropdown"
+                            class="hidden absolute top-full left-0 mt-2 w-full min-w-[280px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-30 p-2 space-y-2"
+                        >
+                            <div class="flex items-center justify-between px-2 py-1 text-xs text-slate-500 border-b border-slate-100 dark:border-slate-800">
+                                <span id="modelCountLabel" class="font-bold text-[11px] text-slate-400 uppercase">Models</span>
+                                <button onclick="fetchModelsList(true)" class="hover:text-sky-500 text-xs p-1" title="Refresh models list">
+                                    <i id="refreshModelsIcon" class="fa-solid fa-arrows-rotate"></i>
+                                </button>
+                            </div>
+
+                            <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                                <button
+                                    type="button"
+                                    onclick="setModelDropdownMode('models')"
+                                    id="modelModeBtn-models"
+                                    class="flex-1 py-1 px-2 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-sky-500 shadow-xs"
+                                >
+                                    Models
+                                </button>
+                                 <button
+                                    type="button"
+                                    onclick="setModelDropdownMode('personas')"
+                                    id="modelModeBtn-personas"
+                                    class="flex-1 py-1 px-2 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                                >
+                                    Personas
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="setModelDropdownMode('agents')"
+                                    id="modelModeBtn-agents"
+                                    class="flex-1 py-1 px-2 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                                >
+                                    Agents
+                                </button>
+                            </div>
+
+                            <div class="relative px-1">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400 pointer-events-none"></i>
+                                <input
+                                    type="text"
+                                    id="modelSearchInput"
+                                    oninput="renderModelsDropdown()"
+                                    onclick="event.stopPropagation()"
+                                    placeholder="Search models..."
+                                    class="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 transition"
+                                />
+                            </div>
+
+                            <div id="modelsList" class="max-h-60 overflow-y-auto space-y-1 pr-1"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onclick="document.getElementById('headerImportFileInput').click()"
+                        class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
+                        title="Import Conversation"
+                    >
+                        <i class="fa-solid fa-file-arrow-down text-sm"></i>
+                    </button>
+                    <input
+                        type="file"
+                        id="headerImportFileInput"
+                        accept=".json,.zip"
+                        onchange="handleImportConversationJSON(event)"
+                        class="hidden"
+                    />
+
+                    <div class="relative">
+                        <button
+                            id="headerExportDropdownBtn"
+                            type="button"
+                            onclick="toggleDropdown('headerExportDropdown')"
+                            class="h-9 px-2.5 flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition text-xs font-semibold"
+                            title="Export Conversation"
+                        >
+                            <i class="fa-solid fa-file-arrow-up text-sm pointer-events-none"></i>
+                            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 pointer-events-none"></i>
+                        </button>
+                        <div
+                            id="headerExportDropdown"
+                            class="hidden absolute right-0 top-full mt-1.5 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 p-1.5 space-y-1"
+                        >
+                            <button
+                                type="button"
+                                onclick="closeDropdown('headerExportDropdown'); exportActiveConversation('chatgpt')"
+                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left"
+                            >
+                                <span>ChatGPT compatible</span>
+                                <span class="text-[10px] text-slate-400">Default</span>
+                            </button>
+                            <button
+                                type="button"
+                                onclick="closeDropdown('headerExportDropdown'); exportActiveConversation('chatgpt_zip')"
+                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left"
+                            >
+                                <span>ChatGPT ZIP</span>
+                                <span class="text-[10px] text-slate-400">Zip</span>
+                            </button>
+                            <button
+                                type="button"
+                                onclick="closeDropdown('headerExportDropdown'); exportActiveConversation('claude')"
+                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left"
+                            >
+                                <span>Claude</span>
+                                <span class="text-[10px] text-slate-400">Branch</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button
+                            onclick="toggleCanvas()"
+                            class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
+                            title="Canvas Editor (iframe)"
+                        >
+                            <i class="fa-solid fa-pen-nib text-sm"></i>
+                        </button>
+                    <button
+                        onclick="toggleModal('settingsModal')"
+                        class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
+                        title="Settings"
+                    >
+                        <i class="fa-solid fa-gear text-sm"></i>
+                    </button>
+                </div>
+            </header>
+
+            <div
+                class="relative flex-1 min-h-0 flex flex-row overflow-hidden"
+            >
+            <aside
+                id="chatSidebar"
+                class="w-64 mr-3 flex-shrink-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col min-h-0 transition-all duration-200 z-40 overflow-hidden"
+            >
+                    <div
+                        class="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 flex-shrink-0"
+                    >
+                        <button
+                            onclick="createNewConversation()"
+                            class="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold shadow-sm transition"
+                        >
+                            <i class="fa-solid fa-plus text-[10px]"></i> New
+                            Chat
+                        </button>
+                    </div>
+
+                    <div
+                        id="conversationsContainer"
+                        class="flex-1 overflow-y-auto p-2 space-y-1"
+                    >                    </div>
+                </aside>
+
+                <div
+                    class="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm"
+                >
+                    <main
+                        id="chatContainer"
+                        class="flex-1 overflow-y-auto px-3 sm:px-5 pt-4 pb-60 space-y-4"
+                    >
+                        <div
+                            id="emptyState"
+                            class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 dark:text-slate-500"
+                        >
+                            <div
+                                class="w-16 h-16 rounded-3xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3 text-slate-400 dark:text-slate-500 shadow-inner"
+                            >
+                                <i class="fa-solid fa-comments text-2xl"></i>
+                            </div>
+                            <p class="text-xs sm:text-sm">
+                                Start a conversation or configure API settings.
+                            </p>
+                        </div>
+                    </main>
+
+                    <footer
+                        class="absolute bottom-0 left-0 right-0 p-2 sm:p-4 z-10 flex flex-col gap-2"
+                    >
+                        <div
+                            id="editBranchBanner"
+                            class="hidden flex items-center justify-between px-3 py-1.5 bg-indigo-500/10 border border-indigo-500/30 rounded-xl text-xs text-indigo-500 font-semibold"
+                        >
+                            <span class="flex items-center gap-1.5">
+                                <i id="editBranchBannerIcon" class="fa-solid fa-code-branch"></i>
+                                <span id="editBranchBannerText">Editing message — creating a new branch</span>
+                            </span>
+                            <button
+                                onclick="cancelEditingBranch()"
+                                class="text-slate-400 hover:text-slate-200 text-xs px-1"
+                                title="Cancel Edit"
+                            >
+                                <i class="fa-solid fa-xmark"></i> Cancel
+                            </button>
+                        </div>
+
+                        <!-- Attached Files Preview Container -->
+                        <div
+                            id="attachedFilesPreview"
+                            class="hidden flex flex-wrap gap-2 px-1 py-1"
+                        ></div>
+
+                        <div
+                            id="markdownBar"
+                            class="flex items-center gap-1 overflow-x-auto p-1.5 bg-slate-100 dark:bg-slate-800/95 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 select-none"
+                        ></div>
+
+                        <div
+                            class="relative flex items-end gap-2 p-2 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl focus-within:ring-2 focus-within:ring-sky-500/50 transition"
+                        >
+                            <div class="relative flex-shrink-0 mb-0.5">
+                                <button
+                                    type="button"
+                                    onclick="toggleDropdown('plusMenuDropdown')"
+                                    class="w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition"
+                                    title="Add attachment or skill"
+                                >
+                                    <i class="fa-solid fa-plus text-sm"></i>
+                                </button>
+                                <div
+                                    id="plusMenuDropdown"
+                                    class="hidden absolute bottom-full left-0 mb-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-30 p-1.5 space-y-1"
+                                >
+                                    <button
+                                        type="button"
+                                        onclick="closeDropdown('plusMenuDropdown'); document.getElementById('fileAttachmentInput').click();"
+                                        class="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition text-left"
+                                    >
+                                        <i class="fa-solid fa-paperclip text-sky-500"></i>
+                                        Upload File
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="closeDropdown('plusMenuDropdown'); openSkillPickerModal();"
+                                        class="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition text-left"
+                                    >
+                                        <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>
+                                        Choose Skill
+                                    </button>
+                                </div>
+                            </div>
+                            <input
+                                type="file"
+                                id="fileAttachmentInput"
+                                multiple
+                                 accept="image/*,text/*,.js,.ts,.py,.json,.css,.html,.c,.cpp,.java,.md,.csv,.xml,.docx,.pptx,.xlsx,.xxtx,.doc,.xls,.ppt,.odt,.ods,.odp,.zip"
+                                onchange="handleFileUpload(event)"
+                                class="hidden"
+                            />
+
+                            <div
+                                id="userInput"
+                                contenteditable="true"
+                                placeholder="Type a message..."
+                                onkeydown="MarkdownEditor.handleKeyDown(event)"
+                                class="markdown-body flex-1 min-h-[40px] max-h-40 overflow-y-auto bg-transparent border-0 outline-none p-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed rounded-xl"
+                            ></div>
+                            <button
+                                id="sendBtn"
+                                onclick="sendMessage()"
+                                class="w-9 h-9 flex items-center justify-center rounded-xl bg-sky-500 hover:bg-sky-600 text-white shadow-md transition disabled:opacity-50 flex-shrink-0 mb-0.5"
+                                title="Send Message"
+                            >
+                                <i class="fa-solid fa-paper-plane text-xs"></i>
+                            </button>
+                        </div>
+                        <div
+                            id="activeParamsContainer"
+                            class="flex flex-wrap items-center gap-2 pt-1 min-h-[28px]"
+                        ></div>
+                    </footer>
+                </div>
+
+            <aside
+                id="canvasSidebar"
+                class="w-64 ml-3 flex-shrink-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col min-h-0 transition-all duration-200 z-40 relative overflow-hidden"
+            >
+                <div
+                    id="canvasResizeHandle"
+                    class="absolute top-0 bottom-0 left-0 w-2 cursor-ew-resize hover:bg-sky-500/20 transition z-50"
+                    title="Drag to resize"
+                ></div>
+                <div
+                    class="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between flex-shrink-0"
+                >
+                    <h3
+                        class="font-bold text-sm flex items-center gap-2 text-slate-800 dark:text-slate-100"
+                    >
+                        <i class="fa-solid fa-pen-nib text-sky-500"></i> Canvas
+                    </h3>
+                        <div class="flex items-center gap-2">
+                            <label class="text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap">Width</label>
+                            <input
+                                type="number"
+                                id="canvasWidthInput"
+                                min="200"
+                                max="900"
+                                step="10"
+                                value="300"
+                                oninput="updateCanvasWidth()"
+                                class="w-16 px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:border-sky-500"
+                            />
+                            <button
+                                onclick="toggleCanvas()"
+                                class="text-slate-400 hover:text-slate-200 p-1 rounded-lg transition text-xs"
+                                title="Close Canvas"
+                            >
+                                <i class="fa-solid fa-xmark text-base"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div
+                        id="canvasTabsBar"
+                        class="flex items-center gap-1.5 overflow-x-auto px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0 text-xs"
+                    ></div>
+
+                    <div
+                        class="flex-1 relative overflow-hidden bg-slate-50 dark:bg-slate-950"
+                    >
+                        <iframe
+                            id="canvasIframe"
+                            class="w-full h-full"
+                            src="about:blank"
+                            frameborder="0"
+                            allow="scripts"
+                        ></iframe>
+                    </div>
+
+                    <div
+                        class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between gap-2 flex-shrink-0"
+                    >
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            Use <code class="text-sky-500">canvas.create("name")</code> or <code class="text-sky-500">canvas.name.content = "..."</code>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button
+                                onclick="copyCanvasHtml()"
+                                class="px-2 py-1 text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-700 dark:text-slate-200 transition"
+                                title="Copy Canvas HTML"
+                            >
+                                <i class="fa-solid fa-copy"></i>
+                            </button>
+                            <button
+                                onclick="clearCanvas()"
+                                class="text-slate-400 hover:text-slate-200 p-1 rounded-lg transition text-xs"
+                                title="Clear Canvas"
+                            >
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+
+        <div
+            id="settingsModal"
+            class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
+            <div
+                class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden"
+            >
+                <div
+                    class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-slate-800"
+                >
+                    <h3
+                        class="font-bold text-sm sm:text-base flex items-center gap-2 text-slate-800 dark:text-slate-100"
+                    >
+                        <i class="fa-solid fa-gear text-sky-500"></i> Settings
+                    </h3>
+                    <button
+                        onclick="toggleModal('settingsModal')"
+                        class="text-slate-400 hover:text-slate-200 p-1 rounded-lg transition"
+                        title="Close"
+                    >
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+
+                <div
+                    class="flex flex-col sm:flex-row flex-1 min-h-[380px] overflow-hidden"
+                >
+                    <div
+                        class="w-full sm:w-48 bg-slate-50 dark:bg-slate-950/50 p-2 border-b sm:border-b-0 sm:border-r border-slate-200 dark:border-slate-800 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto sm:min-h-0 flex-shrink-0"
+                    >
+                        <button
+                            onclick="switchSettingsTab('provider')"
+                            id="tabBtn-provider"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left bg-sky-500/10 text-sky-500 font-bold"
+                            title="Providers & Auth"
+                        >
+                            <i class="fa-solid fa-server text-sm"></i>
+                            <span>Providers & Auth</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('models')"
+                            id="tabBtn-models"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Models"
+                        >
+                            <i class="fa-solid fa-cube text-sm"></i>
+                            <span>Models</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('personas')"
+                            id="tabBtn-personas"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Personas"
+                        >
+                            <i class="fa-solid fa-id-badge text-sm"></i>
+                            <span>Personas</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('agents')"
+                            id="tabBtn-agents"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Agents"
+                        >
+                            <i class="fa-solid fa-robot text-sm"></i>
+                            <span>Agents</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('system')"
+                            id="tabBtn-system"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="System Prompt"
+                        >
+                            <i class="fa-solid fa-sliders text-sm"></i>
+                            <span>System Prompt</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('params')"
+                            id="tabBtn-params"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="API Parameters"
+                        >
+                            <i class="fa-solid fa-code-branch text-sm"></i>
+                            <span>API Parameters</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('mcp')"
+                            id="tabBtn-mcp"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="MCP Tools"
+                        >
+                            <i class="fa-solid fa-plug text-sm"></i>
+                            <span>MCP Tools</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('skills')"
+                            id="tabBtn-skills"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Skills"
+                        >
+                            <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+                            <span>Skills</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('files')"
+                            id="tabBtn-files"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Files"
+                        >
+                            <i class="fa-solid fa-file text-sm"></i>
+                            <span>Files</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('plugins')"
+                            id="tabBtn-plugins"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Plugins & Mods"
+                        >
+                            <i class="fa-solid fa-puzzle-piece text-sm"></i>
+                            <span>Plugins & Mods</span>
+                        </button>
+                        <div id="pluginTabsSidebarContainer" class="contents"></div>
+                        <button
+                            onclick="switchSettingsTab('appearance')"
+                            id="tabBtn-appearance"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Appearance"
+                        >
+                            <i
+                                class="fa-solid fa-circle-half-stroke text-sm"
+                            ></i>
+                            <span>Appearance</span>
+                        </button>
+                        <button
+                            onclick="switchSettingsTab('reset')"
+                            id="tabBtn-reset"
+                            class="settings-tab-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition text-left text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800"
+                            title="Reset Memory"
+                        >
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                            <span>Reset Memory</span>
+                        </button>
+                    </div>
+
+                    <div class="flex-1 p-5 overflow-y-auto space-y-4">
+                        <div
+                            id="tabContent-provider"
+                            class="settings-tab-panel space-y-4"
+                        >
+                            <div class="flex items-center justify-between">
+                                <label
+                                    class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                    >API Providers</label
+                                >
+                                <button
+                                    type="button"
+                                    onclick="addNewProviderUI()"
+                                    class="px-2.5 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 text-xs font-semibold rounded-lg transition flex items-center gap-1"
+                                >
+                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                                    Add Provider
+                                </button>
+                            </div>
+                            <div
+                                id="providersContainer"
+                                class="space-y-3 max-h-[310px] overflow-y-auto pr-1"
+                            ></div>
+                        </div>
+
+                        <div
+                            id="tabContent-personas"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div class="flex items-center justify-between">
+                                <label
+                                    class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                    >AI Personas</label
+                                >
+                                <button
+                                    type="button"
+                                    onclick="addNewPersonaUI()"
+                                    class="px-2.5 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 text-xs font-semibold rounded-lg transition flex items-center gap-1"
+                                >
+                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                                    Add Persona
+                                </button>
+                            </div>
+                            <div
+                                id="personasContainer"
+                                class="space-y-4 max-h-[310px] overflow-y-auto pr-1"
+                            ></div>
+                        </div>
+
+                        <div
+                            id="tabContent-agents"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div class="flex items-center justify-between">
+                                <label
+                                    class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                    >Script Agents</label
+                                >
+                                <button
+                                    type="button"
+                                    onclick="addNewAgentUI()"
+                                    class="px-2.5 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 text-xs font-semibold rounded-lg transition flex items-center gap-1"
+                                >
+                                    <i class="fa-solid fa-plus text-[10px]"></i>
+                                    Add Agent
+                                </button>
+                            </div>
+                            <div
+                                id="agentsContainer"
+                                class="space-y-4 max-h-[310px] overflow-y-auto pr-1"
+                            ></div>
+                        </div>
+
+                        <div
+                            id="tabContent-models"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label
+                                        class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                        >Title Generation</label
+                                    >
+                                    <label
+                                        class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer"
+                                    >
+                                        <input
+                                            id="titleGenEnabled"
+                                            type="checkbox"
+                                            onchange="state.titleGenEnabled = this.checked"
+                                            class="rounded text-sky-500 cursor-pointer"
+                                        />
+                                        Generate titles automatically
+                                    </label>
+                                </div>
+                                <p class="text-[11px] text-slate-400 leading-relaxed">
+                                    Uses the selected model to create a short title for each new conversation. Falls back to the chat model if none is chosen.
+                                </p>
+
+                                <div class="relative">
+                                    <button
+                                        id="titleModelSelectBtn"
+                                        type="button"
+                                        onclick="toggleDropdown('titleModelDropdown')"
+                                        class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-xs font-medium transition outline-none border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                                        title="Select Title Generation Model"
+                                    >
+                                        <span class="flex items-center gap-2 truncate pointer-events-none">
+                                            <i class="fa-solid fa-tag text-sky-500 text-xs"></i>
+                                            <span id="titleModelLabel" class="truncate">Chat Model (Default)</span>
+                                        </span>
+                                        <i class="fa-solid fa-chevron-down text-xs text-slate-400 pointer-events-none"></i>
+                                    </button>
+
+                                    <div
+                                        id="titleModelDropdown"
+                                        class="hidden mt-2 w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg p-2 space-y-2"
+                                    >
+                                        <div class="flex items-center justify-between px-2 py-1 text-xs text-slate-500 border-b border-slate-100 dark:border-slate-800">
+                                            <span id="titleModelCountLabel" class="font-bold text-[11px] text-slate-400 uppercase">Models</span>
+                                            <button onclick="fetchModelsList(true)" class="hover:text-sky-500 text-xs p-1" title="Refresh models list">
+                                                <i class="fa-solid fa-arrows-rotate"></i>
+                                            </button>
+                                        </div>
+
+                                        <div class="relative px-1">
+                                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400 pointer-events-none"></i>
+                                            <input
+                                                type="text"
+                                                id="titleModelSearchInput"
+                                                oninput="renderTitleModelDropdown()"
+                                                onclick="event.stopPropagation()"
+                                                placeholder="Search models..."
+                                                class="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 outline-none focus:border-sky-500 transition"
+                                            />
+                                        </div>
+
+                                        <div id="titleModelList" class="max-h-60 overflow-y-auto space-y-1 pr-1"></div>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onclick="selectTitleModel('', '')"
+                                    class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800/60 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition"
+                                >
+                                    <span class="flex items-center gap-2">
+                                        <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                                        Use chat model
+                                    </span>
+                                    <i id="titleModelDefaultCheck" class="fa-solid fa-check text-xs text-sky-500 hidden"></i>
+                                </button>
+                            </div>
+
+                            <div
+                                class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 space-y-2"
+                            >
+                                <label
+                                    class="block text-[11px] font-bold text-slate-600 dark:text-slate-300"
+                                    >Custom Title Prompt</label
+                                >
+                                <textarea
+                                    id="titlePromptInput"
+                                    rows="3"
+                                    placeholder="Generate a concise title (max 6 words) for a conversation that starts with the following message. Reply with the title only, no quotes."
+                                    class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:border-sky-500 resize-y"
+                                ></textarea>
+                                <p class="text-[10px] text-slate-400">
+                                    Leave empty to use the default prompt.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div
+                            id="tabContent-system"
+                            class="settings-tab-panel hidden space-y-2 opacity-100 transition-opacity"
+                        >
+                            <div class="flex items-center justify-between">
+                                <label
+                                    class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                    >System Instructions</label
+                                >
+                                <span
+                                    class="text-[9px] text-slate-400 font-mono select-none"
+                                    >Use {model-ID}, {Time}, {date},
+                                    {place}</span
+                                >
+                            </div>
+
+                            <div
+                                id="systemPromptMarkdownBar"
+                                class="flex items-center gap-1 overflow-x-auto p-1.5 bg-slate-100 dark:bg-slate-800/95 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 select-none"
+                            ></div>
+
+                            <div
+                                id="systemPromptInput"
+                                contenteditable="true"
+                                onkeydown="MarkdownEditor.handleKeyDown(event)"
+                                class="markdown-body w-full p-3 min-h-[220px] max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none focus:border-sky-500 leading-relaxed text-xs text-slate-800 dark:text-slate-100"
+                            ></div>
+                        </div>
+
+                        <div
+                            id="tabContent-params"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div class="flex items-center justify-between">
+                                <span
+                                    class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                    >Custom API Parameters</span
+                                >
+                                <div class="flex flex-wrap justify-end gap-1.5">
+                                    <button
+                                        onclick="addPresetParam('temperature')"
+                                        class="px-2 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 text-[10px] font-semibold rounded-lg transition"
+                                    >
+                                        + Temperature
+                                    </button>
+                                    <button
+                                        onclick="addPresetParam('top_p')"
+                                        class="px-2 py-1 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-500 text-[10px] font-semibold rounded-lg transition"
+                                    >
+                                        + Top P
+                                    </button>
+                                    <button
+                                        onclick="addPresetParam('max_tokens')"
+                                        class="px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 text-[10px] font-semibold rounded-lg transition"
+                                    >
+                                        + Max Tokens
+                                    </button>
+                                    <button
+                                        onclick="addPresetParam('frequency_penalty')"
+                                        class="px-2 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-[10px] font-semibold rounded-lg transition"
+                                    >
+                                        + Freq Penalty
+                                    </button>
+                                    <button
+                                        onclick="addPresetParam('presence_penalty')"
+                                        class="px-2 py-1 bg-orange-500/10 hover:bg-orange-500/20 text-orange-500 text-[10px] font-semibold rounded-lg transition"
+                                    >
+                                        + Pres Penalty
+                                    </button>
+                                    <button
+                                        onclick="addPresetParam('reasoning_effort')"
+                                        class="px-2 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-500 text-[10px] font-semibold rounded-lg transition"
+                                    >
+                                        + Reasoning Effort
+                                    </button>
+                                    <button
+                                        onclick="addPresetParam('thinking')"
+                                        class="px-2 py-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 text-[10px] font-semibold rounded-lg transition"
+                                    >
+                                        + Thinking
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div
+                                id="paramsList"
+                                class="space-y-2 max-h-40 overflow-y-auto pr-1"
+                            ></div>
+
+                            <div
+                                class="p-3 bg-slate-100 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2"
+                            >
+                                <span
+                                    class="block text-[11px] font-bold text-slate-600 dark:text-slate-300"
+                                    >Add New Parameter</span
+                                >
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label
+                                            class="block text-[10px] text-slate-400"
+                                            >Param Name</label
+                                        >
+                                        <input
+                                            id="newParamName"
+                                            type="text"
+                                            placeholder="temperature"
+                                            class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:border-sky-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label
+                                            class="block text-[10px] text-slate-400"
+                                            >Control Type</label
+                                        >
+                                        <select
+                                            id="newParamType"
+                                            onchange="toggleParamTypeFields()"
+                                            class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:border-sky-500"
+                                        >
+                                            <option value="slider">
+                                                Slider (Numeric)
+                                            </option>
+                                            <option value="dropdown">
+                                                Dropdown (Select)
+                                            </option>
+                                            <option value="switch">
+                                                Switch (Boolean)
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label
+                                        class="block text-[10px] text-slate-400"
+                                        >Icon (Font Awesome name, e.g. fa-bolt)</label
+                                    >
+                                    <div class="flex items-center gap-2">
+                                        <span
+                                            id="newParamIconPreview"
+                                            class="flex items-center justify-center w-6 h-6 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sky-500 flex-shrink-0"
+                                        >
+                                            <i
+                                                class="fa-solid fa-icons text-[10px]"
+                                            ></i>
+                                        </span>
+                                        <input
+                                            id="newParamIcon"
+                                            type="text"
+                                            placeholder="fa-bolt"
+                                            oninput="previewNewParamIcon(this.value)"
+                                            class="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:border-sky-500 font-mono"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div id="paramTypeFields" class="space-y-2">
+                                    <div
+                                        id="fieldSlider"
+                                        class="grid grid-cols-3 gap-2"
+                                    >
+                                        <div>
+                                            <label
+                                                class="block text-[10px] text-slate-400"
+                                                >Min</label
+                                            >
+                                            <input
+                                                id="paramMin"
+                                                type="number"
+                                                value="0"
+                                                step="0.1"
+                                                class="w-full px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-[10px] text-slate-400"
+                                                >Max</label
+                                            >
+                                            <input
+                                                id="paramMax"
+                                                type="number"
+                                                value="1"
+                                                step="0.1"
+                                                class="w-full px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label
+                                                class="block text-[10px] text-slate-400"
+                                                >Default</label
+                                            >
+                                            <input
+                                                id="paramVal"
+                                                type="number"
+                                                value="0.7"
+                                                step="0.1"
+                                                class="w-full px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div id="fieldDropdown" class="hidden">
+                                        <label
+                                            class="block text-[10px] text-slate-400"
+                                            >Options (Comma-separated)</label
+                                        >
+                                        <input
+                                            id="paramOptions"
+                                            type="text"
+                                            placeholder="max, high, medium, low, none"
+                                            class="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                        />
+                                    </div>
+                                </div>
+
+                                <button
+                                    onclick="saveNewParam()"
+                                    class="w-full py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1"
+                                >
+                                    <i class="fa-solid fa-plus text-xs"></i> Add
+                                    Parameter
+                                </button>
+                            </div>
+                        </div>
+
+                        <div
+                            id="tabContent-files"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div class="space-y-3">
+                                <label
+                                    class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                    >File Representation Method</label
+                                >
+                                <p class="text-[11px] text-slate-400 leading-relaxed">
+                                    Choose how attached office and document files are parsed and provided to the AI.
+                                </p>
+
+                                <div class="space-y-2">
+                                    <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                        <input
+                                            type="radio"
+                                            name="fileMethod"
+                                            value="openxml"
+                                            class="mt-0.5 text-sky-500 cursor-pointer"
+                                        />
+                                        <div>
+                                            <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">OpenXML</span>
+                                            <span class="block text-[11px] text-slate-400">Provides raw OpenXML markup (e.g. word/document.xml, xl/worksheets) directly from the document archive.</span>
+                                        </div>
+                                    </label>
+
+                                    <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                        <input
+                                            type="radio"
+                                            name="fileMethod"
+                                            value="html_complex"
+                                            class="mt-0.5 text-sky-500 cursor-pointer"
+                                        />
+                                        <div>
+                                            <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">HTML complex (Current)</span>
+                                            <span class="block text-[11px] text-slate-400">Renders full HTML with styled banners, metadata, headings, tables, and inline CSS styling.</span>
+                                        </div>
+                                    </label>
+
+                                    <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                        <input
+                                            type="radio"
+                                            name="fileMethod"
+                                            value="html_simple"
+                                            class="mt-0.5 text-sky-500 cursor-pointer"
+                                        />
+                                        <div>
+                                            <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">HTML simple</span>
+                                            <span class="block text-[11px] text-slate-400">Token-efficient clean HTML without inline styles, metadata blocks, or banners.</span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div
+                            id="tabContent-plugins"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div class="flex items-center justify-between">
+                                <label
+                                    class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase"
+                                    >Plugins & Mods</label
+                                >
+                                <div class="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onclick="document.getElementById('pluginUploadInput').click()"
+                                        class="px-2.5 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 text-xs font-semibold rounded-lg transition flex items-center gap-1"
+                                    >
+                                        <i class="fa-solid fa-file-arrow-down text-[10px]"></i>
+                                        Upload JS Mod (.js)
+                                    </button>
+                                    <input
+                                        type="file"
+                                        id="pluginUploadInput"
+                                        accept=".js,.txt"
+                                        onchange="handlePluginJsUpload(event)"
+                                        class="hidden"
+                                    />
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-400">
+                                Upload or add JavaScript mod files to add custom formatting buttons, theme styles, prebuilt agents, personas, and custom tools.
+                            </p>
+
+                            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 space-y-2">
+                                <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300">Add Plugin Code Manually</label>
+                                <input
+                                    type="text"
+                                    id="newPluginTitle"
+                                    placeholder="Plugin Name (e.g. My Custom Mod)"
+                                    class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:border-sky-500 mb-2"
+                                />
+                                <textarea
+                                    id="newPluginCode"
+                                    rows="5"
+                                    placeholder="// Example:
+AIWrapperPlugin.addFormattingOption({
+    id: 'StarBtn',
+    title: 'Insert Star',
+    icon: 'fa-solid fa-star',
+    action: \"document.execCommand('insertText', false, '⭐')\"
+});
+AIWrapperPlugin.addThemeStyle({
+    name: 'Neon',
+    icon: 'fa-solid fa-bolt',
+    bg: '#050505',
+    text: '#00ffcc',
+    accent: '#ff007f'
+});"
+                                    class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:border-sky-500 resize-y"
+                                ></textarea>
+                                <button
+                                    type="button"
+                                    onclick="addNewPluginFromSettings()"
+                                    class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg transition shadow-xs"
+                                >
+                                    Add & Enable Plugin
+                                </button>
+                            </div>
+
+                            <div
+                                id="pluginsContainer"
+                                class="space-y-3 max-h-[220px] overflow-y-auto pr-1"
+                            ></div>
+
+                            <details class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-xs space-y-2">
+                                <summary class="font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none flex items-center justify-between">
+                                    <span>Plugin Script API Reference & Guide</span>
+                                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                                </summary>
+                                <div class="pt-2 text-[11px] text-slate-600 dark:text-slate-300 space-y-2">
+                                    <p>Plugins have access to <code>AIWrapperPlugin</code>, <code>state</code>, <code>MarkdownEditor</code>, and <code>themesList</code>.</p>
+                                    <ul class="list-disc pl-4 space-y-1 font-mono text-[10px]">
+                                        <li>AIWrapperPlugin.addFormattingOption(config)</li>
+                                        <li>AIWrapperPlugin.addThemeStyle(config)</li>
+                                        <li>AIWrapperPlugin.addAgent(config)</li>
+                                        <li>AIWrapperPlugin.addPersona(config)</li>
+                                        <li>AIWrapperPlugin.addMcpTool(config)</li>
+                                        <li>AIWrapperPlugin.addSettingsTab(config)</li>
+                                        <li>AIWrapperPlugin.onInit(callback)</li>
+                                    </ul>
+                                    <p class="text-slate-400">Check README.md for complete documentation and code examples.</p>
+                                </div>
+                            </details>
+                        </div>
+                        <div id="pluginTabsContentContainer" class="contents"></div>
+
+                        <div
+                            id="tabContent-appearance"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div
+                                class="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50"
+                            >
+                                <div class="flex items-center gap-3">
+                                    <i
+                                        id="themePreviewIcon"
+                                        class="fa-solid fa-moon text-sky-500 text-lg"
+                                    ></i>
+                                    <div>
+                                        <h4
+                                            class="text-xs font-bold text-slate-800 dark:text-slate-100"
+                                        >
+                                            Theme Mode
+                                        </h4>
+                                        <p class="text-[11px] text-slate-400">
+                                            Toggle between dark and light appearance
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    onclick="toggleTheme()"
+                                    class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-sky-500 hover:text-white transition"
+                                    title="Toggle Theme"
+                                >
+                                    <i
+                                        id="themeIcon"
+                                        class="fa-solid fa-moon text-sm"
+                                    ></i>
+                                </button>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Theme Style</label>
+                                <div class="relative">
+                                    <button
+                                        id="themeStyleSelectBtn"
+                                        type="button"
+                                        onclick="toggleDropdown('themeStyleDropdown')"
+                                        class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/80 rounded-xl text-xs font-medium transition outline-none border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 shadow-sm"
+                                        title="Select Theme Style"
+                                    >
+                                        <span class="flex items-center gap-2 truncate">
+                                            <i id="currentThemeStyleIcon" class="fa-solid fa-wand-magic-sparkles text-sky-500 text-xs"></i>
+                                            <span id="currentThemeStyleLabel" class="truncate font-semibold">Pro</span>
+                                        </span>
+                                        <i class="fa-solid fa-chevron-down text-xs text-slate-400"></i>
+                                    </button>
+
+                                     <div
+                                         id="themeStyleDropdown"
+                                         class="hidden absolute top-full left-0 mt-2 w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-30 p-1.5 space-y-1"
+                                     >
+                                         <div id="themeStyleOptionsList" class="space-y-1"></div>
+                                     </div>
+                                 </div>
+                             </div>
+
+                              <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                   <div class="flex items-center justify-between">
+                                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Message Space</label>
+                                       <span id="messageSpaceValueLabel" class="text-xs font-mono font-semibold text-sky-500">85%</span>
+                                   </div>
+                                   <div class="flex items-center gap-3">
+                                       <input
+                                           type="range"
+                                           id="messageSpaceSlider"
+                                           min="50"
+                                           max="100"
+                                           step="1"
+                                           value="85"
+                                           oninput="updateMessageSpace(this.value)"
+                                           class="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-sky-500"
+                                       />
+                                   </div>
+                                   <p class="text-[11px] text-slate-400">Adjust message width and side spacing (50% to 100%)</p>
+                               </div>
+
+                               <div class="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                   <div class="grid grid-cols-2 gap-3">
+                                       <div class="space-y-1.5">
+                                           <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">User Message</label>
+                                           <select
+                                               id="userAlignSelect"
+                                               onchange="updateUserAlignment(this.value)"
+                                               class="w-full px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 outline-none shadow-sm cursor-pointer"
+                                           >
+                                               <option value="right">Right (Default)</option>
+                                               <option value="left">Left</option>
+                                           </select>
+                                       </div>
+                                       <div class="space-y-1.5">
+                                           <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">AI Response</label>
+                                           <select
+                                               id="assistantAlignSelect"
+                                               onchange="updateAssistantAlignment(this.value)"
+                                               class="w-full px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 outline-none shadow-sm cursor-pointer"
+                                           >
+                                               <option value="left">Left (Default)</option>
+                                               <option value="right">Right</option>
+                                           </select>
+                                       </div>
+                                   </div>
+                               </div>
+                          </div>
+
+                        <div
+                            id="tabContent-skills"
+                            class="settings-tab-panel hidden space-y-4"
+                        >
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase block">Modular Markdown Skills</span>
+                                    <p class="text-[10px] text-slate-400">Create or import markdown skills that format as XML for the AI</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onclick="document.getElementById('skillMdFileInput').click()"
+                                    class="px-2.5 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 text-xs font-semibold rounded-lg transition flex items-center gap-1"
+                                >
+                                    <i class="fa-solid fa-file-arrow-up text-[10px]"></i>
+                                    Import .md File
+                                </button>
+                                <input
+                                    type="file"
+                                    id="skillMdFileInput"
+                                    accept=".md,.txt"
+                                    multiple
+                                    onchange="handleSkillMdUpload(event)"
+                                    class="hidden"
+                                />
+                            </div>
+
+                            <div class="p-3 bg-slate-100 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                                <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plus text-sky-500 text-xs"></i>
+                                    Add New Skill
+                                </span>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">Skill Title</label>
+                                    <input
+                                        id="newSkillTitle"
+                                        type="text"
+                                        placeholder="e.g. title placement"
+                                        class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:border-sky-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-0.5">Markdown Content</label>
+                                    <div
+                                        id="skillPromptMarkdownBar"
+                                        class="flex items-center gap-1 overflow-x-auto p-1.5 bg-slate-100 dark:bg-slate-800/95 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 select-none mb-2"
+                                    ></div>
+                                    <div
+                                        id="newSkillContent"
+                                        contenteditable="true"
+                                        onkeydown="MarkdownEditor.handleKeyDown(event)"
+                                        placeholder="You are a helpful assistant..."
+                                        class="markdown-body w-full p-3 min-h-[160px] max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none focus:border-sky-500 leading-relaxed text-xs text-slate-800 dark:text-slate-100"
+                                    ></div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onclick="addNewSkillFromSettings()"
+                                    class="w-full py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1 shadow-sm"
+                                >
+                                    <i class="fa-solid fa-plus text-xs"></i> Add Skill
+                                </button>
+                            </div>
+
+                            <div id="skillsContainer" class="space-y-3 max-h-[250px] overflow-y-auto pr-1"></div>
+                        </div>
+
+                        <div
+                            id="tabContent-reset"
+                            class="settings-tab-panel hidden space-y-3"
+                        >
+                            <div
+                                class="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 space-y-2"
+                            >
+                                <h4
+                                    class="text-xs font-bold flex items-center gap-1.5"
+                                >
+                                    <i
+                                        class="fa-solid fa-triangle-exclamation"
+                                    ></i>
+                                    Clear Conversation History
+                                </h4>
+                                <p
+                                    class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400"
+                                >
+                                    This action will erase all messages stored
+                                    in memory. This cannot be undone.
+                                </p>
+                                <button
+                                    onclick="clearChatHistory()"
+                                    class="px-3 py-1.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-medium transition shadow-sm flex items-center gap-1.5"
+                                >
+                                    <i class="fa-solid fa-trash-can"></i> Clear
+                                    History
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+                <div
+                    class="flex justify-end gap-2 px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900"
+                >
+                    <button
+                        onclick="toggleModal('settingsModal')"
+                        class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        onclick="saveAllSettings()"
+                        class="px-4 py-2 rounded-xl text-xs font-medium bg-sky-500 hover:bg-sky-600 text-white shadow-sm transition"
+                    >
+                        Save Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div
+            id="statsModal"
+            class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
+            <div
+                class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden"
+            >
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                        <i class="fa-solid fa-chart-line text-sky-500"></i> Generation Statistics
+                    </h3>
+                    <button
+                        onclick="toggleModal('statsModal')"
+                        class="text-slate-400 hover:text-slate-200 p-1 rounded-lg transition"
+                        title="Close"
+                    >
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+                <div id="statsModalContent" class="p-5 flex-1 overflow-y-auto space-y-4 text-xs sm:text-sm"></div>
+                <div class="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50">
+                    <button
+                        type="button"
+                        onclick="toggleModal('statsModal')"
+                        class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm transition"
+                    >
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div
+            id="skillPickerModal"
+            class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
+            <div
+                class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-lg rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden"
+            >
+                <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i> Choose Skills
+                    </h3>
+                    <button
+                        onclick="toggleModal('skillPickerModal')"
+                        class="text-slate-400 hover:text-slate-200 p-1 rounded-lg transition"
+                        title="Close"
+                    >
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+                <div class="p-4 flex-1 overflow-y-auto space-y-2" id="skillPickerList"></div>
+                <div class="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50">
+                    <button
+                        type="button"
+                        onclick="toggleModal('skillPickerModal')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        onclick="confirmSelectedSkills()"
+                        class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm transition"
+                    >
+                        Attach Selected Skills
+                    </button>
+                </div>
+            </div>
+        </div>
+        <script src="markdown-editor.js" defer></script>
+        <script src="MCP.js" defer></script>
+        <script src="provider.js" defer></script>
+        <script src="main.js" defer></script>
+    </body>
+</html>
